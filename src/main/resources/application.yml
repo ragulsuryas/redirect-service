@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: redirect-service
+
+  # The links table belongs to link-service. This service connects with a read-only user.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/link_service}
+    username: ${DB_USERNAME:redirect_service}
+    password: ${DB_PASSWORD:redirect_service}
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+      # Short timeouts: if Redis is slow or down, give up quickly and use the database
+      timeout: 200ms
+      connect-timeout: 200ms
+
+server:
+  port: ${PORT:8082}   # Cloud Run sets PORT, locally it defaults to 8082
+
+app:
+  cache:
+    link-ttl: 5m   # how long a link stays in Redis
