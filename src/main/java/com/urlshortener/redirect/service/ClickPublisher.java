@@ -19,6 +19,7 @@ public class ClickPublisher {
     private final KafkaTemplate<String, String> kafka;
     private final JsonMapper jsonMapper;
     private final boolean enabled;
+    private final Counter sentClicks;
     private final Counter failedClicks;
 
     public ClickPublisher(KafkaTemplate<String, String> kafka,
@@ -28,6 +29,7 @@ public class ClickPublisher {
         this.kafka = kafka;
         this.jsonMapper = jsonMapper;
         this.enabled = enabled;
+        this.sentClicks = meterRegistry.counter("clicks.published");
         this.failedClicks = meterRegistry.counter("clicks.publish.failed");
     }
 
@@ -48,7 +50,9 @@ public class ClickPublisher {
     private void onSent(Throwable error) {
         if (error != null) {
             onFailed(error);
+            return;
         }
+        sentClicks.increment();
     }
 
     // The click is dropped. The counter shows how many, and the redirect carries on.

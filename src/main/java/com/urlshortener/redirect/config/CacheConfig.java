@@ -4,6 +4,7 @@ import static com.urlshortener.redirect.constant.CacheConstants.KEY_PREFIX;
 
 import com.urlshortener.redirect.model.LinkTarget;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;
@@ -33,11 +34,12 @@ public class CacheConfig {
     @Bean
     public CacheManager cacheManager(RedisConnectionFactory connectionFactory,
                                      RedisCacheConfiguration cacheConfiguration,
-                                     CircuitBreaker redisCircuitBreaker) {
+                                     CircuitBreaker redisCircuitBreaker,
+                                     MeterRegistry meterRegistry) {
         RedisCacheManager redisCacheManager = RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(cacheConfiguration)
                 .build();
         redisCacheManager.afterPropertiesSet();
-        return new CircuitBreakerCacheManager(redisCacheManager, redisCircuitBreaker);
+        return new CircuitBreakerCacheManager(redisCacheManager, redisCircuitBreaker, meterRegistry);
     }
 }

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.Cache;
@@ -18,11 +19,13 @@ class CircuitBreakerCacheTest {
 
     Cache redis = mock(Cache.class);
     CircuitBreaker breaker = new ResilienceConfig().redisCircuitBreaker();
+    SimpleMeterRegistry meters = new SimpleMeterRegistry();
     CircuitBreakerCache cache;
 
     @BeforeEach
     void setUp() {
-        cache = new CircuitBreakerCache(redis, breaker);
+        when(redis.getName()).thenReturn("links");
+        cache = new CircuitBreakerCache(redis, breaker, meters);
     }
 
     @Test
@@ -75,5 +78,30 @@ class CircuitBreakerCacheTest {
         String value = cache.get("key", () -> "loaded from the database");
 
         assertThat(value).isEqualTo("loaded from the database");
+    }
+
+    private double lookups(String result) {
+        return meters.counter("redirect.cache.lookups", "cache", "links", "result", result).count();
+    }
+
+    @Test
+    void countsHitsMissesErrorsAndSkippedLookups() {
+        when(redis.get("known")).thenReturn(() -> "value");
+        when(redis.get("unknown")).thenReturn(null);
+
+        cache.get("known");
+        cache.get("known");
+        cache.get("unknown");
+
+        assertThat(lookups("hit")).isEqualTo(2);
+        assertThat(lookups("miss")).isEqualTo(1);
+
+        when(redis.get("broken")).thenThrow(new RedisConnectionFailureException("Redis is down"));
+        for (int i = 0; i < 12; i++) {
+            cache.get("broken");   // the first calls fail, then the breaker opens and the rest are skipped
+        }
+
+        assertThat(lookups("error")).isGreaterThan(0);
+        assertThat(lookups("skipped")).isGreaterThan(0);
     }
 }

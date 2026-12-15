@@ -55,6 +55,18 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
+        <!-- Metrics in the format Prometheus reads (the endpoint itself is switched on by MANAGEMENT_ENDPOINTS) -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
+        <!-- Traces: spans for each request, exported with OpenTelemetry (switched on by TRACING_SAMPLING) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
+        </dependency>
+
         <!-- Sends click events to Kafka -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

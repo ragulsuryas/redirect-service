@@ -23,6 +23,8 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    template:
+      observation-enabled: true   # a span for each Kafka send or receive, linked into the request's trace
     producer:
       acks: 1   # the leader confirms. Waiting for more copies would make every send slower
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
@@ -37,17 +39,46 @@ spring:
 server:
   port: ${PORT:8082}   # Cloud Run sets PORT, locally it defaults to 8082
 
-# Only the health check is exposed. The liveness check does not look at the database or Redis,
+# Only the health check is exposed by default. The liveness check does not look at the database or Redis,
 # so a Redis outage never makes the platform restart the service.
+# Prometheus metrics expose internals, so they are off on the public internet. Locally and inside the cluster,
+# set MANAGEMENT_ENDPOINTS=health,prometheus to turn them on.
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: ${MANAGEMENT_ENDPOINTS:health}
   endpoint:
     health:
       probes:
         enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}   # lets one Grafana dashboard show every service
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true   # lets Prometheus work out p50, p95 and p99 across all instances
+      slo:
+        http.server.requests: 5ms,10ms,25ms,50ms,100ms,250ms,500ms,1s   # exact bucket edges around the 50 ms goal
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:0.0}   # share of requests that get a trace. 0 = none, 1.0 = all. Local testing uses 1.0
+    export:
+      otlp:
+        enabled: ${TRACES_EXPORT:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${LOGS_EXPORT:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}   # Tempo
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTLP_LOGS_ENDPOINT:http://localhost:3100/otlp/v1/logs}   # Loki
 
 app:
   cache:
@@ -57,3 +88,9 @@ app:
   # Secret for scrambling ids into codes. Must be the same value as in link-service.
   # The default is for local use only. In the cloud it comes from Secret Manager, and changing it breaks existing short links.
   code-shuffle-key: ${CODE_SHUFFLE_KEY:dev-shuffle-key}
+
+# Logs: plain text by default. Set LOG_FORMAT=logstash for one JSON object per line, with the trace id included.
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMAT:}
