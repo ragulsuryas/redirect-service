@@ -21,6 +21,19 @@ spring:
       timeout: ${REDIS_TIMEOUT:200ms}
       connect-timeout: ${REDIS_TIMEOUT:200ms}
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: 1   # the leader confirms. Waiting for more copies would make every send slower
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        # A click is not worth slowing a redirect for. If Kafka does not answer quickly, give up on that click.
+        max.block.ms: 200
+        request.timeout.ms: 1000
+        delivery.timeout.ms: 2000
+        linger.ms: 5   # wait a few milliseconds so several clicks go out in one batch
+
 server:
   port: ${PORT:8082}   # Cloud Run sets PORT, locally it defaults to 8082
 
@@ -39,3 +52,8 @@ management:
 app:
   cache:
     link-ttl: 5m   # how long a link stays in Redis
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}   # off by default. Turn it on where a Kafka broker exists, and clicks are sent to it
+  # Secret for scrambling ids into codes. Must be the same value as in link-service.
+  # The default is for local use only. In the cloud it comes from Secret Manager, and changing it breaks existing short links.
+  code-shuffle-key: ${CODE_SHUFFLE_KEY:dev-shuffle-key}

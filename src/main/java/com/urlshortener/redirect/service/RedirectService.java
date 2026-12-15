@@ -10,9 +10,11 @@ import org.springframework.stereotype.Service;
 public class RedirectService {
 
     private final LinkLookupRepository linkLookupRepository;
+    private final CodeShuffler codeShuffler;
 
-    public RedirectService(LinkLookupRepository linkLookupRepository) {
+    public RedirectService(LinkLookupRepository linkLookupRepository, CodeShuffler codeShuffler) {
         this.linkLookupRepository = linkLookupRepository;
+        this.codeShuffler = codeShuffler;
     }
 
     // Returns the long URL for a short code, or throws if it is unknown or expired
@@ -25,10 +27,10 @@ public class RedirectService {
         return target.longUrl();
     }
 
-    // A code that is not valid Base62 can never exist, so it is simply "not found"
+    // A code that is not valid Base62 can never exist, so it is simply "not found". Otherwise undo the scramble to get the id.
     private long decodeOrNotFound(String code) {
         try {
-            return Base62.decode(code);
+            return codeShuffler.unshuffle(Base62.decode(code));
         } catch (IllegalArgumentException e) {
             throw new LinkNotFoundException("Link not found");
         }

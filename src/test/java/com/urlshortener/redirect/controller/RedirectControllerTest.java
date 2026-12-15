@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.urlshortener.redirect.AbstractIntegrationTest;
+import com.urlshortener.redirect.TestCodes;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -28,7 +29,7 @@ class RedirectControllerTest extends AbstractIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
-    // ids 62, 63 and 64 are the codes "10", "11" and "12"
+    // ids 62, 63 and 64, and the scrambled codes link-service would give them
     @BeforeEach
     void insertLinks() {
         jdbc.update("DELETE FROM links WHERE id IN (62, 63, 64)");
@@ -41,21 +42,21 @@ class RedirectControllerTest extends AbstractIntegrationTest {
 
     @Test
     void redirectsToTheLongUrl() throws Exception {
-        mockMvc.perform(get("/10"))
+        mockMvc.perform(get("/" + TestCodes.codeFor(62)))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", "https://example.com/some/long/path?x=1"));
     }
 
     @Test
     void redirectsWhenTheExpiryIsInTheFuture() throws Exception {
-        mockMvc.perform(get("/12"))
+        mockMvc.perform(get("/" + TestCodes.codeFor(64)))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", "https://example.com/new"));
     }
 
     @Test
     void returns410ForAnExpiredLink() throws Exception {
-        mockMvc.perform(get("/11"))
+        mockMvc.perform(get("/" + TestCodes.codeFor(63)))
                 .andExpect(status().isGone())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.title").value("Link expired"));

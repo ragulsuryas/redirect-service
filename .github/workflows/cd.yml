@@ -55,4 +55,4 @@ jobs:
             --memory 512Mi \
             --allow-unauthenticated \
             --set-env-vars "^@^DB_URL=jdbc:postgresql://ep-solitary-shadow-bir52cm8.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require@DB_USERNAME=redirect_service@REDIS_HOST=musical-ram-151518.upstash.io@REDIS_PORT=6379@REDIS_SSL=true@REDIS_TIMEOUT=500ms" \
-            --set-secrets "DB_PASSWORD=db-redirect-password:latest,REDIS_PASSWORD=redis-password:latest"
+            --set-secrets "DB_PASSWORD=db-redirect-password:latest,REDIS_PASSWORD=redis-password:latest,CODE_SHUFFLE_KEY=code-shuffle-key:latest"

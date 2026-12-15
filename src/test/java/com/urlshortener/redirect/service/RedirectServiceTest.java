@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.urlshortener.redirect.TestCodes;
 import com.urlshortener.redirect.exception.LinkExpiredException;
 import com.urlshortener.redirect.exception.LinkNotFoundException;
 import com.urlshortener.redirect.model.LinkTarget;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -24,15 +26,18 @@ class RedirectServiceTest {
     @Mock
     LinkLookupRepository repository;
 
+    @Spy
+    CodeShuffler codeShuffler = new CodeShuffler("dev-shuffle-key");
+
     @InjectMocks
     RedirectService redirectService;
 
     @Test
     void returnsTheLongUrlForAKnownCode() {
-        // "10" is id 62
+        // the scrambled code for id 62
         when(repository.findById(62)).thenReturn(Optional.of(new LinkTarget("https://example.com", null)));
 
-        assertThat(redirectService.resolve("10")).isEqualTo("https://example.com");
+        assertThat(redirectService.resolve(TestCodes.codeFor(62))).isEqualTo("https://example.com");
     }
 
     @Test
@@ -40,14 +45,14 @@ class RedirectServiceTest {
         Instant tomorrow = Instant.now().plus(1, ChronoUnit.DAYS);
         when(repository.findById(62)).thenReturn(Optional.of(new LinkTarget("https://example.com", tomorrow)));
 
-        assertThat(redirectService.resolve("10")).isEqualTo("https://example.com");
+        assertThat(redirectService.resolve(TestCodes.codeFor(62))).isEqualTo("https://example.com");
     }
 
     @Test
     void throwsNotFoundForAnUnknownCode() {
         when(repository.findById(62)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> redirectService.resolve("10")).isInstanceOf(LinkNotFoundException.class);
+        assertThatThrownBy(() -> redirectService.resolve(TestCodes.codeFor(62))).isInstanceOf(LinkNotFoundException.class);
     }
 
     @Test
@@ -62,6 +67,6 @@ class RedirectServiceTest {
         Instant yesterday = Instant.now().minus(1, ChronoUnit.DAYS);
         when(repository.findById(62)).thenReturn(Optional.of(new LinkTarget("https://example.com", yesterday)));
 
-        assertThatThrownBy(() -> redirectService.resolve("10")).isInstanceOf(LinkExpiredException.class);
+        assertThatThrownBy(() -> redirectService.resolve(TestCodes.codeFor(62))).isInstanceOf(LinkExpiredException.class);
     }
 }
